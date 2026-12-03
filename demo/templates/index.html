@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visual Automation Local Demo</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 760px; margin: 3rem auto; color: #172033; }
+    .targets { display: flex; gap: 1.5rem; margin: 2rem 0; }
+    .target { width: 140px; height: 110px; border: 0; border-radius: 12px; cursor: pointer; }
+    #blue-square { background: #2563eb; }
+    #orange-circle { background: #f97316; border-radius: 50%; }
+    #result { min-height: 1.5em; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Local visual automation test</h1>
+    <p>Authorized test task: select the blue square.</p>
+    <div class="targets" aria-label="Test objects">
+      <button id="orange-circle" class="target" aria-label="orange circle" data-testid="orange-circle"></button>
+      <button id="blue-square" class="target" aria-label="blue square" data-testid="blue-square"></button>
+    </div>
+    <p id="result" role="status" aria-live="polite">No object selected</p>
+  </main>
+  <script>
+    document.querySelectorAll(".target").forEach((target) => {
+      target.addEventListener("click", () => {
+        document.querySelector("#result").textContent =
+          target.id === "blue-square" ? "Blue square selected" : "Wrong object selected";
+      });
+    });
+  </script>
+</body>
+</html>

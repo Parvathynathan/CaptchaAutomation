@@ -1,0 +1,5 @@
+-r requirements.txt
+paddleocr==2.9.1
+transformers==4.57.1
+# Install the PyTorch build appropriate for the host from https://pytorch.org/get-started/locally/
+# Install PaddlePaddle from https://www.paddlepaddle.org.cn/install/quick
