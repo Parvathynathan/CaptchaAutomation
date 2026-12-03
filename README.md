@@ -3,6 +3,9 @@
 A modular, remote inference API and local browser demo for authorized visual-automation testing. The inference service analyzes images and returns structured detections; it never performs browser actions from API requests. Use only with images and applications you own or are authorized to test. CAPTCHA solving, challenge clicking, and anti-bot circumvention are explicitly out of scope.
 
 ## Architecture
+![Uploading image.png…]()
+
+
 
 ```text
 Remote client -- image + instruction --> FastAPI
