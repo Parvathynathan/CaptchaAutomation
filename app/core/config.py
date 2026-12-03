@@ -20,6 +20,7 @@ class Settings(BaseSettings):
 
     ocr_confidence_threshold: float = Field(default=0.5, ge=0, le=1)
     vision_confidence_threshold: float = Field(default=0.5, ge=0, le=1)
+    grounding_dino_box_threshold: float = Field(default=0.1, ge=0, le=1)
     vision_backend: Literal["grounding-dino", "qwen2.5-vl", "qwen3-vl"] = "grounding-dino"
     grounding_dino_model_id: str = ""
     qwen_model_id: str = ""
@@ -40,4 +41,3 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-

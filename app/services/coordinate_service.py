@@ -25,6 +25,25 @@ def validate_box(box: Box, width: int, height: int) -> Box:
     return box
 
 
+def clip_box(box: Box, width: int, height: int) -> Box | None:
+    if width <= 0 or height <= 0:
+        raise CoordinateError("Image dimensions must be positive")
+    values = (box.x1, box.y1, box.x2, box.y2)
+    if not all(math.isfinite(value) for value in values):
+        raise CoordinateError("Bounding box coordinates must be finite")
+    if box.x1 >= box.x2 or box.y1 >= box.y2:
+        return None
+    clipped = Box(
+        max(0.0, min(float(width), box.x1)),
+        max(0.0, min(float(height), box.y1)),
+        max(0.0, min(float(width), box.x2)),
+        max(0.0, min(float(height), box.y2)),
+    )
+    if clipped.x1 >= clipped.x2 or clipped.y1 >= clipped.y2:
+        return None
+    return clipped
+
+
 def to_normalized(box: Box, width: int, height: int) -> Box:
     validate_box(box, width, height)
     return Box(box.x1 / width, box.y1 / height, box.x2 / width, box.y2 / height)

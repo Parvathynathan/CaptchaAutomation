@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 
 from app.api.dependencies import get_ocr_service, get_vision_service, require_api_key
 from app.core.config import Settings, get_settings
-from app.schemas.responses import AnalysisResponse, BoundingBox
+from app.schemas.responses import AnalysisDiagnostics, AnalysisResponse, BoundingBox
 from app.services.coordinate_service import Box, to_normalized
 from app.services.ocr_service import OCRService, OCRUnavailableError
 from app.services.vision_service import VisionService, VisionUnavailableError
@@ -27,7 +27,7 @@ async def analyze(
 ) -> AnalysisResponse:
     _, decoded = await read_valid_image(image, settings)
     try:
-        detections, model_name = await vision.detect(decoded, instruction)
+        vision_result = await vision.detect(decoded, instruction)
         ocr_result = await ocr_service.extract(decoded) if include_ocr else None
     except VisionUnavailableError as exc:
         logger.error("Vision request failed: %s", exc)
@@ -36,7 +36,7 @@ async def analyze(
         logger.error("Requested OCR failed: %s", exc)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     normalized_detections = []
-    for detection in detections:
+    for detection in vision_result.detections:
         normalized = to_normalized(
             Box(detection.bbox.x1, detection.bbox.y1, detection.bbox.x2, detection.bbox.y2),
             decoded.width,
@@ -60,8 +60,16 @@ async def analyze(
         instruction=instruction,
         status="completed",
         detections=normalized_detections,
+        diagnostics=AnalysisDiagnostics(
+            inference_duration_ms=vision_result.inference_duration_ms,
+            model_candidate_count=len(vision_result.candidates),
+            returned_detection_count=len(vision_result.detections),
+            box_threshold=vision_result.box_threshold,
+            confidence_threshold=vision_result.confidence_threshold,
+            candidates=vision_result.candidates,
+        ),
         ocr=ocr_result,
         image_width=decoded.width,
         image_height=decoded.height,
-        model_name=model_name,
+        model_name=vision_result.model_name,
     )

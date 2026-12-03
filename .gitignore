@@ -1,12 +1,45 @@
+
+
+# Python environments and bytecode
+.venv/
+venv/
+env/
 __pycache__/
 *.py[cod]
-*.pytest_cache/
-.venv/
-.env
-.coverage
-htmlcov/
+*$py.class
+
+# Test, coverage, and type-checker output
 .pytest_cache/
-dist/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# Build and packaging output
 build/
+dist/
 *.egg-info/
 
+# Downloaded models and local model caches
+models/
+model_cache/
+model-cache/
+.cache/
+.huggingface/
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.ckpt
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+Desktop.ini

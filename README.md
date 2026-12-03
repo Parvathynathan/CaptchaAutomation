@@ -11,32 +11,122 @@ Remote client -- image + instruction --> FastAPI
                                           |-- optional Grounding DINO or Qwen-VL
                                           `-- typed detections and image coordinates
 
-Playwright browser --> local /demo page only
+Playwright browser --> local image preview only (no external navigation)
 ```
 
 The base API does not download model weights. OCR and vision packages are optional and loaded lazily once on first use. A model identifier is configured by the server operator; it is never accepted from a client request. If the optional backend is absent or not configured, the endpoint responds with a structured `503` error.
 
-## Prerequisites and installation
+## Start from scratch (Windows)
 
-Python 3.11 or newer, `pip`, and `venv` are required. The core dependencies are pinned in `requirements.txt`. The commands below use the project directory.
+Follow these steps on a new Windows laptop. You only need to do **Steps 1–5 once**. For daily use, start the API and UI as described in **Step 6**.
 
-### Windows PowerShell
+### 1. Install the prerequisites
+
+Install **Python 3.11 (64-bit)** and **Git**. During Python setup, enable **Add Python to PATH**. Then open PowerShell and check that Python is available:
 
 ```powershell
-cd C:\Projects\cAPTCHA\visual-automation
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-Copy-Item .env.example .env
+py -3.11 --version
+git --version
 ```
 
-If Python 3.11 is not installed, substitute an installed compatible version (the project was tested with Python 3.13).
+### 2. Download the project
+
+```powershell
+git clone https://github.com/Parvathynathan/CaptchaAutomation.git
+cd CaptchaAutomation
+```
+
+If you already downloaded the project, open PowerShell in its folder instead.
+
+### 3. Create the Python environment and install packages
+
+Run these commands from the project folder:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+The `.venv` keeps this project's Python packages separate from other projects on the laptop.
+
+### 4. Install object-detection packages
+
+For the simplest setup, use CPU inference:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install torch
+.\.venv\Scripts\python.exe -m pip install -r requirements-vision.txt
+```
+
+If the laptop has an NVIDIA GPU and you want to use it, install the matching PyTorch CUDA version from <https://pytorch.org/get-started/locally/> **instead of** the `pip install torch` command above. Then install `requirements-vision.txt` as shown.
+
+### 5. Configure the model
+
+Create your local settings file:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+In Notepad, set these values (leave the other settings as they are), save, and close:
+
+```dotenv
+VISION_BACKEND=grounding-dino
+GROUNDING_DINO_MODEL_ID=IDEA-Research/grounding-dino-tiny
+REQUEST_TIMEOUT_SECONDS=300
+GROUNDING_DINO_BOX_THRESHOLD=0.1
+VISION_CONFIDENCE_THRESHOLD=0.12
+```
+
+The two threshold values are starting settings used for the project's bicycle example, not universal accuracy settings. Lower thresholds can also allow more false positives, so check the returned boxes on your own images and adjust if needed. The model files download automatically the first time you analyze an image. Keep the laptop connected to the internet; the initial download and CPU inference may take a while.
+
+### 6. Start the project
+
+Open **two PowerShell windows** in the project folder. You do not need to activate `.venv`; use its Python executable directly.
+
+In **PowerShell window 1**, start the API and leave it running:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.server
+```
+
+In **PowerShell window 2**, start the coordinate UI:
+
+```powershell
+.\.venv\Scripts\python.exe coordinate_ui.py
+```
+
+Choose an image with **Browse...**, enter an instruction such as `a bicycle with handlebars and two wheels`, then click **Analyze image**. Select a result and press **Start Playwright: visit all coordinates** to open the local preview. It moves the browser pointer through the listed coordinates in order, with a 3-second pause between positions. It does not click or visit external websites.
+
+To open the UI with a sample image already selected, use:
+
+```powershell
+.\.venv\Scripts\python.exe coordinate_ui.py --image samples\evaluation_scene.png --instruction "a bicycle with handlebars and two wheels"
+```
+
+For the Playwright browser preview, install its optional package and Chromium once:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-demo.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+```
+
+### Troubleshooting
+
+- **`py` is not recognized:** install Python 3.11 and enable **Add Python to PATH**, then reopen PowerShell.
+- **Port 8000 is already in use:** another server is running. Stop it with `Ctrl+C` in its PowerShell window before starting this API.
+- **Vision backend unavailable:** check that Step 4 completed and `GROUNDING_DINO_MODEL_ID` is set in `.env`.
+- **Playwright cannot launch Chromium:** run the two optional Playwright install commands above.
+- **Slow first request or timeout:** allow the model download to finish. `REQUEST_TIMEOUT_SECONDS=300` in `.env` gives it more time.
+
+Local `.env` settings, virtual environments, model files, and uploaded images are not included in Git. For another laptop, repeat these steps and copy any private test images separately.
 
 ### Linux
 
 ```bash
-cd /path/to/cAPTCHA/visual-automation
+cd /path/to/CaptchaAutomation
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
@@ -56,6 +146,8 @@ Edit `.env` (ignored by Git). Important settings:
 | `RATE_LIMIT_REQUESTS`, `RATE_LIMIT_WINDOW_SECONDS` | In-memory per-client request limit. |
 | `REQUEST_TIMEOUT_SECONDS` | Inference timeout. |
 | `OCR_CONFIDENCE_THRESHOLD` | Minimum OCR region confidence. |
+| `VISION_CONFIDENCE_THRESHOLD` | Application-level minimum detection score, in the inclusive range `[0, 1]`. |
+| `GROUNDING_DINO_BOX_THRESHOLD` | Grounding DINO pipeline box cutoff, in `[0, 1]`; Transformers applies this before the application-level confidence filter. |
 | `VISION_BACKEND` | `grounding-dino`, `qwen2.5-vl`, or `qwen3-vl`. |
 | `GROUNDING_DINO_MODEL_ID` | Operator-selected Grounding DINO Hugging Face model ID or local model directory. |
 | `QWEN_MODEL_ID` | Operator-selected Qwen model ID or local model directory. |
@@ -111,19 +203,19 @@ Example request (local development):
 
 ```bash
 curl -X POST http://127.0.0.1:8000/v1/analyze \
-  -F "instruction=blue square" \
+  -F "instruction=blue rectangle" \
   -F "request_id=demo-001" \
-  -F "image=@samples/target_scene.png;type=image/png"
+  -F "image=@samples/evaluation_scene.png;type=image/png"
 ```
 
 Generate the PNG test scene (the source SVG and expected-answer JSON are also included):
 
 ```powershell
-python samples\create_sample.py
+python samples\create_sample.py --output samples\evaluation_scene.png
 ```
 
 ```bash
-python samples/create_sample.py
+python samples/create_sample.py --output samples/evaluation_scene.png
 ```
 
 Example response:
@@ -131,11 +223,11 @@ Example response:
 ```json
 {
   "request_id": "demo-001",
-  "instruction": "blue square",
+  "instruction": "blue rectangle",
   "status": "completed",
   "detections": [
     {
-      "label": "blue square",
+      "label": "blue rectangle",
       "confidence": 0.92,
       "bbox": {
         "x1": 180,
@@ -151,9 +243,29 @@ Example response:
         "y2": 0.7,
         "coordinate_space": "normalized_image"
       },
-      "description_verified": true
+      "description_verified": false
     }
   ],
+  "diagnostics": {
+    "inference_duration_ms": 15687.0,
+    "model_candidate_count": 1,
+    "returned_detection_count": 1,
+    "box_threshold": 0.1,
+    "confidence_threshold": 0.5,
+    "candidates": [
+      {
+        "label": "blue rectangle",
+        "confidence": 0.92,
+        "bbox": {
+          "x1": 180,
+          "y1": 90,
+          "x2": 300,
+          "y2": 210,
+          "coordinate_space": "image_pixels"
+        }
+      }
+    ]
+  },
   "ocr": null,
   "image_width": 480,
   "image_height": 300,
@@ -172,7 +284,7 @@ PowerShell:
 ```powershell
 $env:AI_API_BASE_URL = "http://192.168.1.10:8000"
 $env:AI_API_KEY = "your-configured-secret"
-python client.py --image .\samples\target_scene.png --instruction "blue square"
+python client.py --image .\samples\evaluation_scene.png --instruction "blue rectangle"
 ```
 
 Linux:
@@ -180,7 +292,7 @@ Linux:
 ```bash
 export AI_API_BASE_URL="http://192.168.1.10:8000"
 export AI_API_KEY="your-configured-secret"
-python client.py --image samples/target_scene.png --instruction "blue square"
+python client.py --image samples/evaluation_scene.png --instruction "blue rectangle"
 ```
 
 Optional arguments: `--api-url`, `--api-key`, and `--timeout`.
@@ -203,6 +315,31 @@ GROUNDING_DINO_MODEL_ID=IDEA-Research/grounding-dino-tiny
 ```
 
 The Transformers backend uses PyTorch CUDA when available and otherwise runs on CPU. Model download happens only when first used and only for this server-configured ID. A local model directory can also be configured; `/v1/models` intentionally reports a generic label instead of exposing local paths.
+
+Grounding DINO scores are model scores, not calibrated probabilities. The Transformers zero-shot-object-detection pipeline exposes one post-processing `threshold` for box scores; it does not expose a separate text threshold. The app passes `GROUNDING_DINO_BOX_THRESHOLD` to that pipeline and then applies `VISION_CONFIDENCE_THRESHOLD` to its returned candidates. The response's `diagnostics.candidates` contains valid, clipped candidates that passed the pipeline box cutoff, including candidates filtered out by the application confidence cutoff. Malformed or zero-area candidates are logged and excluded. `description_verified` is false: a text-conditioned model score is not independent verification. No extra NMS is applied; overlapping boxes are retained for downstream inspection.
+
+Use the labeled evaluation helper to compare threshold pairs on the same JSON manifest and images:
+
+```powershell
+python -m samples.evaluate_detections --box-thresholds 0.05 0.1 0.25 --confidence-thresholds 0.2 0.3 0.5
+```
+
+```bash
+python -m samples.evaluate_detections --box-thresholds 0.05 0.1 0.25 --confidence-thresholds 0.2 0.3 0.5
+```
+
+The manifest can be a list of samples or an object containing `samples`. Each sample has an image path relative to the manifest, an `instruction`, and a `ground_truth` list of `{ "label": "...", "bbox": [x1, y1, x2, y2] }` entries in original-image pixels. The shipped synthetic fixture is a one-object smoke test, not a representative validation set; do not treat its metrics as a general accuracy claim or tune and report on the same data as a final evaluation. The helper reports precision, recall, F1, AP at IoU 0.5, mAP over IoU 0.50:0.05:0.95, and false-positive/false-negative boxes. Its matching is class-aware and one-to-one, so duplicate overlapping predictions count as false positives.
+
+For the included bicycle/car collage, `samples/bicycle_ground_truth.json` contains manually labeled boxes for the five visible bicycles. In a one-image prompt/threshold check, the prompt `a bicycle with handlebars and two wheels`, `GROUNDING_DINO_BOX_THRESHOLD=0.1`, and `VISION_CONFIDENCE_THRESHOLD=0.12` matched those five boxes at IoU 0.5 with no false positives. This is a fixture-specific result, not a general accuracy guarantee. Re-run the evaluator and use a separate held-out set before treating it as a production threshold.
+
+To try that exact fixture through the API, use this prompt and image:
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/v1/analyze `
+  -F "instruction=a bicycle with handlebars and two wheels" `
+  -F "request_id=bicycle-check" `
+  -F "image=@samples/evaluation_scene.png;type=image/png"
+```
 
 ### Qwen2.5-VL or Qwen3-VL
 
@@ -237,7 +374,7 @@ Run the browser integration test after starting dependencies:
 python -m pytest -q tests/test_browser_integration.py
 ```
 
-The SVG scene and its expected answer are in `samples/target_scene.svg` and `samples/ground_truth.json`. Convert the SVG to PNG with an image editor or a local SVG renderer before uploading; API input deliberately excludes SVG.
+The synthetic scene source is `samples/target_scene.svg`; `samples/ground_truth.json` evaluates the PNG generated separately as `samples/evaluation_scene.png`. API uploads deliberately exclude SVG. Use `--output` with the sample generator when you want to avoid replacing an existing `target_scene.png`.
 
 ## Docker
 

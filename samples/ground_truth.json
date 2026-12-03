@@ -1,6 +1,6 @@
 {
-  "image": "target_scene.svg",
-  "instruction": "blue square",
+  "image": "11.png",
+  "instruction": "blue rectangle",
   "expected_label": "blue square",
   "expected_bbox": [180, 90, 300, 210],
   "image_width": 480,

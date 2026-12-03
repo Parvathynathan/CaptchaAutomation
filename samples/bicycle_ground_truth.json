@@ -1,0 +1,26 @@
+{
+  "image": "evaluation_scene.png",
+  "instruction": "a bicycle with handlebars and two wheels",
+  "ground_truth": [
+    {
+      "label": "a bicycle with handlebars and two wheels",
+      "bbox": [22, 21, 295, 190]
+    },
+    {
+      "label": "a bicycle with handlebars and two wheels",
+      "bbox": [675, 21, 952, 190]
+    },
+    {
+      "label": "a bicycle with handlebars and two wheels",
+      "bbox": [351, 218, 630, 400]
+    },
+    {
+      "label": "a bicycle with handlebars and two wheels",
+      "bbox": [14, 435, 295, 621]
+    },
+    {
+      "label": "a bicycle with handlebars and two wheels",
+      "bbox": [675, 435, 955, 621]
+    }
+  ]
+}

@@ -60,11 +60,27 @@ class Detection(BaseModel):
     description_verified: bool = False
 
 
+class DetectionCandidate(BaseModel):
+    label: str
+    confidence: float = Field(ge=0, le=1, allow_inf_nan=False)
+    bbox: BoundingBox
+
+
+class AnalysisDiagnostics(BaseModel):
+    inference_duration_ms: float = Field(ge=0, allow_inf_nan=False)
+    model_candidate_count: int = Field(ge=0)
+    returned_detection_count: int = Field(ge=0)
+    box_threshold: float | None = Field(default=None, ge=0, le=1)
+    confidence_threshold: float = Field(ge=0, le=1)
+    candidates: list[DetectionCandidate]
+
+
 class AnalysisResponse(BaseModel):
     request_id: str
     instruction: str
     status: str
     detections: list[Detection]
+    diagnostics: AnalysisDiagnostics
     ocr: OCRResult | None = None
     image_width: int
     image_height: int
@@ -72,6 +88,17 @@ class AnalysisResponse(BaseModel):
 
     @model_validator(mode="after")
     def validate_detections(self):
+        if self.diagnostics.model_candidate_count != len(self.diagnostics.candidates):
+            raise ValueError("Diagnostic candidate count must match candidates")
+        if self.diagnostics.returned_detection_count != len(self.detections):
+            raise ValueError("Diagnostic detection count must match detections")
+        for candidate in self.diagnostics.candidates:
+            box = candidate.bbox
+            if box.coordinate_space != "image_pixels" or not (
+                0 <= box.x1 < box.x2 <= self.image_width
+                and 0 <= box.y1 < box.y2 <= self.image_height
+            ):
+                raise ValueError("Candidate bounding box must be within original-image pixel bounds")
         for detection in self.detections:
             box = detection.bbox
             if box.coordinate_space != "image_pixels" or not (
@@ -99,4 +126,3 @@ class HealthResponse(BaseModel):
     model_loading_status: str
     available_inference_engines: list[str]
     version: str
-
